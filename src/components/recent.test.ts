@@ -8,7 +8,7 @@ import type {RecentRow} from '../lib/history.js'
 const WIDTH = 73
 
 const row = (title: string, artifact = 'mp4'): RecentRow => ({
-  url: `https://example.com/${title.length}`,
+  url: `https://example.com/${encodeURIComponent(title)}`,
   title,
   artifact,
   at: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(),

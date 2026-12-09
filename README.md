@@ -29,6 +29,26 @@ npx yoinks
 Requires Node 18+. Everything else (yt-dlp, ffmpeg) is fetched or bundled
 automatically.
 
+## Headless and Agent CLI
+
+Every job is available without the TUI for scripts and AI agents. All read and write commands support `--json`, never prompt on stdin, return exit codes (`0` ok, `1` error, `2` usage/refused, `3` auth), and require `--yes` (or `--dry-run`) before writing files or state.
+
+```sh
+$ yoinks probe <url> --json
+$ yoinks download <url> --quality mp3 -o ~/Downloads --yes --json
+$ yoinks download <url> --quality 1080p --section 0:30-1:45 --yes --json
+$ yoinks transcript <url> --format md --lang en --stdout
+$ yoinks ask <url> "What is their setup?" --json
+$ yoinks ask <url> --mode summary --save notes.md --yes --json
+$ yoinks recent list --limit 10 --json
+$ yoinks recent search "setup" --json
+$ yoinks config set cookies chrome --yes --json
+$ yoinks doctor --json
+$ yoinks update --yes --json
+```
+
+In the TUI, press `c` on an answer (or revealed receipt) to copy the Markdown answer or timestamp jump URL (`?t=...`), and press `c` on the done screen to copy the saved file path.
+
 ## Usage
 
 ```sh
@@ -109,9 +129,10 @@ not what is shown, and nothing but the question and the transcript leaves your m
   (`brew install whisper-cpp`) — the audio itself is discarded. On first use
   the ggml-base model (~142MB) is downloaded to `~/.yoinks/models`, unless one
   already exists in `~/.cache/whisper` or `$YOINKS_WHISPER_MODEL` points at
-  another model. That path is not timed, so nothing is marked in it.
+  another model. Whisper writes VTT cues, so captionless sources produce the
+  same timed blocks and skippable markers as captioned ones.
 - Asking a question hands the transcript, with your question, to an assistant
-  already on your PATH (Claude Code or Codex). yoinks never calls a model
+  already on your PATH (Claude Code, Codex, or Gemini CLI). yoinks never calls a model
   itself and holds no API key, so there's nothing to sign up for and no usage
   to pay for twice. Answers are shown and thrown away — yoinks saves nothing.
   Follow-up questions continue a conversation your assistant remembers, the
