@@ -2,44 +2,30 @@ import React from 'react'
 import {createRequire} from 'node:module'
 import {render} from 'ink'
 import {App, type Outcome} from './app.js'
-import {captureFrames} from './lib/click-map.js'
+import {EXIT_USAGE} from './contracts/index.js'
 import {parseArgs} from './lib/args.js'
-import {readClipboard} from './lib/clipboard.js'
-import {isProbablyUrl} from './lib/platforms.js'
+import {captureFrames} from './lib/click-map.js'
+import {rootHelp, runSubcommand, SUBCOMMANDS} from './services/cli/index.js'
+import {isProbablyUrl} from './services/media/index.js'
+import {loadConfig, readClipboard} from './services/storage/index.js'
 
-// read at runtime from the shipped package.json so npm version bumps
-// can't drift from a hardcoded constant
 const VERSION: string = createRequire(import.meta.url)('../package.json').version
+const argv = process.argv.slice(2)
 
-const HELP = `
-  yoinks — yoink any video. paste. yoink. done.
+if (argv[0] && SUBCOMMANDS.has(argv[0])) {
+  const code = await runSubcommand(argv, VERSION)
+  process.exit(code)
+}
 
-  Usage
-    $ yoinks [url]
-
-  Examples
-    $ yoinks https://youtu.be/dQw4w9WgXcQ
-    $ yoinks https://x.com/user/status/123456
-    $ yoinks                 (prompts for a url)
-
-  Options
-    --theme <mode>  use auto, light, or dark for this run
-    -h, --help      show this help
-    -v, --version   show version
-
-  Downloads are saved to ~/Downloads.
-  Powered by yt-dlp — YouTube, X, Instagram, Threads, TikTok & 1800+ sites.
-`
-
-const args = parseArgs(process.argv.slice(2))
+const args = parseArgs(argv)
 
 if (args.error) {
   console.error(`yoinks: ${args.error}\nTry “yoinks --help” for usage.`)
-  process.exit(1)
+  process.exit(EXIT_USAGE)
 }
 
 if (args.help) {
-  console.log(HELP)
+  console.log(rootHelp(VERSION))
   process.exit(0)
 }
 
@@ -48,35 +34,37 @@ if (args.version) {
   process.exit(0)
 }
 
-const initialUrl = args.initialUrl
-const initialThemeMode = args.themeMode ?? 'auto'
+if (args.initialUrl && !isProbablyUrl(args.initialUrl)) {
+  console.error(`yoinks: unknown command “${args.initialUrl}”\nTry “yoinks --help” for usage.`)
+  process.exit(EXIT_USAGE)
+}
 
+const initialUrl = args.initialUrl
+const config = loadConfig()
+const initialThemeMode = args.themeMode ?? config.theme
 const isTTY = Boolean(process.stdout.isTTY)
 
-// no url given — offer the clipboard url (⇥ to paste) when it already holds one
+if (!isTTY) {
+  console.error('yoinks: interactive TUI requires a terminal. Use a subcommand such as `yoinks probe <url> --json` or `yoinks --help`.')
+  process.exit(EXIT_USAGE)
+}
+
 let clipboardUrl: string | undefined
 if (!initialUrl && isTTY) {
   const clipped = readClipboard().trim()
-  // reject multi-line clipboard content — new URL() silently strips newlines
   if (clipped && !/\s/.test(clipped) && isProbablyUrl(clipped)) clipboardUrl = clipped
 }
 const enterAltScreen = () => process.stdout.write('\x1b[?1049h\x1b[H')
-// also switch mouse tracking off — a crash can skip React effect cleanup
 const leaveAltScreen = () => process.stdout.write('\x1b[?1006l\x1b[?1000l\x1b[?1049l')
 
-if (isTTY) {
-  enterAltScreen()
-  process.on('exit', leaveAltScreen)
-  // restore the terminal BEFORE a crash prints, or the stack trace is
-  // wiped along with the alternate screen and the app looks like it
-  // silently quit
-  for (const event of ['uncaughtException', 'unhandledRejection'] as const) {
-    process.on(event, (error: unknown) => {
-      leaveAltScreen()
-      console.error(error)
-      process.exit(1)
-    })
-  }
+enterAltScreen()
+process.on('exit', leaveAltScreen)
+for (const event of ['uncaughtException', 'unhandledRejection'] as const) {
+  process.on(event, (error: unknown) => {
+    leaveAltScreen()
+    console.error(error)
+    process.exit(1)
+  })
 }
 
 let outcome: Outcome = {}
@@ -88,13 +76,12 @@ const {waitUntilExit} = render(
     initialThemeMode={initialThemeMode}
     onOutcome={result => (outcome = result)}
   />,
-  // keep a copy of every frame so clicks can be hit-tested against it
   {stdout: captureFrames(process.stdout)},
 )
 
 await waitUntilExit()
 
-if (isTTY) leaveAltScreen()
+leaveAltScreen()
 if (outcome.filepath) {
   console.log(`✓ yoinked → ${outcome.filepath}`)
 }

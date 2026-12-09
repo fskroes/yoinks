@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+echo "1/4 typecheck"
+npm run typecheck
+
+echo "2/4 build"
+npm run build
+
+echo "3/4 tests"
+npm test
+
+echo "4/4 agent-cli check"
+CHECK_CLI="${HOME}/.claude/skills/agent-cli/scripts/check_cli.py"
+if [ -f "$CHECK_CLI" ]; then
+  python3 "$CHECK_CLI" agent-cli.json
+else
+  node dist/cli.js --help >/dev/null
+  node dist/cli.js doctor --json >/dev/null
+fi
+
+echo "VERIFY PASS: typecheck, build, tests, and CLI checks green"

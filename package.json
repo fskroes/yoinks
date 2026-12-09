@@ -24,11 +24,12 @@
   "scripts": {
     "build": "tsup && tsc -p tsconfig.build.json",
     "dev": "tsup --watch",
-    "test": "tsx --test src/**/*.test.ts",
+    "test": "tsx --test 'src/**/*.test.ts'",
     "typecheck": "tsc --noEmit",
     "start": "node dist/cli.js",
     "prototype:recent-panel": "tsx prototypes/recent-panel/run.tsx",
-    "prepublishOnly": "npm test && npm run typecheck && npm run build"
+    "verify": "bash scripts/verify",
+    "prepublishOnly": "pnpm test && pnpm run typecheck && pnpm run build"
   },
   "author": "Pablo Stanley",
   "keywords": [
@@ -60,10 +61,10 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/pablostanley/yoinks.git"
+    "url": "git+https://github.com/fskroes/yoinks.git"
   },
-  "homepage": "https://github.com/pablostanley/yoinks#readme",
+  "homepage": "https://github.com/fskroes/yoinks#readme",
   "bugs": {
-    "url": "https://github.com/pablostanley/yoinks/issues"
+    "url": "https://github.com/fskroes/yoinks/issues"
   }
 }

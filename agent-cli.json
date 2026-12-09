@@ -1,0 +1,34 @@
+{
+  "command": ["node", "dist/cli.js"],
+  "env": {
+    "YOINKS_CONFIG_DIR": "{tmp}/config",
+    "YOINKS_DATA_DIR": "{tmp}/data",
+    "YOINKS_OUT_DIR": "{tmp}/downloads"
+  },
+  "timeout": 15,
+  "allow_writes": true,
+  "setup": [
+    ["recent", "add", "https://youtu.be/dQw4w9WgXcQ", "--title", "Rick Astley", "--artifact", "mp4", "--yes"],
+    ["recent", "add", "https://x.com/user/status/42", "--title", "Setup thread", "--artifact", "txt", "--yes"]
+  ],
+  "reads": [
+    {"cmd": ["doctor"]},
+    {"cmd": ["recent", "list"]},
+    {"cmd": ["recent", "show"], "args": ["https://youtu.be/dQw4w9WgXcQ"]},
+    {"cmd": ["recent", "search"], "args": ["Rick"]},
+    {"cmd": ["config", "list"]},
+    {"cmd": ["config", "get"], "args": ["lang"]}
+  ],
+  "writes": [
+    {"cmd": ["recent", "add"], "args": ["https://vimeo.com/123456", "--title", "Vimeo clip", "--artifact", "mp4"]},
+    {"cmd": ["recent", "delete"], "args": ["https://x.com/user/status/42"]},
+    {"cmd": ["config", "set"], "args": ["lang", "nl"]},
+    {"cmd": ["config", "reset"]}
+  ],
+  "flags": {
+    "json": "--json",
+    "yes": "--yes",
+    "dry_run": "--dry-run"
+  },
+  "ignore_keys": ["at"]
+}
