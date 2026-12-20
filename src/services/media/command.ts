@@ -1,26 +1,56 @@
-import {spawn} from 'node:child_process'
+import {spawn, type ChildProcess} from 'node:child_process'
 
-export function commandWorks(cmd: string, args: string[]): Promise<boolean> {
+export type SpawnFn = typeof spawn
+
+export function commandWorks(cmd: string, args: string[], spawnFn: SpawnFn = spawn): Promise<boolean> {
   return new Promise(resolve => {
-    const child = spawn(cmd, args, {stdio: 'ignore'})
-    child.on('error', () => resolve(false))
-    child.on('close', code => resolve(code === 0))
+    let child: ChildProcess
+    try {
+      child = spawnFn(cmd, args, {stdio: 'ignore'})
+    } catch {
+      resolve(false)
+      return
+    }
+    let settled = false
+    const finish = (ok: boolean) => {
+      if (settled) return
+      settled = true
+      resolve(ok)
+    }
+    child.on('error', () => finish(false))
+    child.on('close', code => finish(code === 0))
   })
 }
 
-export function commandOutput(cmd: string, args: string[], timeoutMs = 4000): Promise<string | undefined> {
+export function commandOutput(
+  cmd: string,
+  args: string[],
+  timeoutMs = 4000,
+  spawnFn: SpawnFn = spawn,
+): Promise<string | undefined> {
   return new Promise(resolve => {
-    const child = spawn(cmd, args, {stdio: ['ignore', 'pipe', 'pipe']})
+    let child: ChildProcess
+    try {
+      child = spawnFn(cmd, args, {stdio: ['ignore', 'pipe', 'pipe']})
+    } catch {
+      resolve(undefined)
+      return
+    }
     let out = ''
     let settled = false
     const timer = setTimeout(() => {
       if (settled) return
       settled = true
-      child.kill('SIGTERM')
+      try {
+        child.kill('SIGTERM')
+      } catch {
+        resolve(undefined)
+        return
+      }
       resolve(undefined)
     }, timeoutMs)
 
-    child.stdout.on('data', chunk => (out += chunk))
+    child.stdout?.on('data', chunk => (out += chunk))
     child.on('error', () => {
       if (settled) return
       settled = true

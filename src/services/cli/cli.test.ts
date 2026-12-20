@@ -4,12 +4,14 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import {EXIT_ERROR, EXIT_OK, EXIT_USAGE} from '../../contracts/index.js'
+import {commandOutput, commandWorks, type SpawnFn} from '../media/index.js'
+import {runDoctor} from './doctor.js'
 import {runSubcommand} from './runner.js'
 
 function runCaptured(argv: string[]) {
   let stdout = ''
   let stderr = ''
-  return runSubcommand(argv, '0.6.0', {
+  return runSubcommand(argv, '2.0.0', {
     stdout: chunk => (stdout += chunk),
     stderr: chunk => (stderr += chunk),
   }).then(code => ({code, stdout, stderr}))
@@ -127,5 +129,31 @@ test('invalid --cookies, invalid --assistant, unknown flag before --json, and up
     const updateDry = await runCaptured(['update', '--dry-run', '--json'])
     assert.equal(updateDry.code, EXIT_OK)
     assert.equal(JSON.parse(updateDry.stdout).dryRun, true)
+  })
+})
+
+test('runDoctor degrades cleanly when spawn throws synchronous EPERM or EACCES', async () => {
+  await withSandbox(async () => {
+    const epermSpawn = (() => {
+      const error = new Error('spawn EPERM') as NodeJS.ErrnoException
+      error.code = 'EPERM'
+      throw error
+    }) as unknown as SpawnFn
+    const eaccesSpawn = (() => {
+      const error = new Error('spawn EACCES') as NodeJS.ErrnoException
+      error.code = 'EACCES'
+      throw error
+    }) as unknown as SpawnFn
+
+    const report = await runDoctor({
+      commandOutput: (cmd, args) => commandOutput(cmd, args, 1000, epermSpawn),
+      commandWorks: (cmd, args) => commandWorks(cmd, args, eaccesSpawn),
+      findFfmpeg: async () => undefined,
+    })
+
+    assert.equal(report.ok, false)
+    assert.ok(report.checks.length >= 4)
+    assert.equal(report.checks.find(c => c.name === 'yt-dlp')?.status, 'missing')
+    assert.ok(report.checks.every(c => c.status === 'missing' || c.status === 'warn'))
   })
 })

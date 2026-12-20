@@ -1,174 +1,246 @@
-# yoinks
+# yoinks (`@fskroes/yoinkster`)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
   <img src="assets/logo-light.svg" alt="yoinks" width="288">
 </picture>
 
-yoink any video. paste. yoink. done.
+Terminal media downloader, timed transcript extractor, and receipt-gated Q&A CLI/TUI for YouTube, X, Instagram, Threads, TikTok, and 1,800+ sites.
 
-Download videos from YouTube, X/Twitter, Instagram, Threads, TikTok and
-1,800+ other sites — right from your terminal. Paste a url, pick a
-resolution (or audio-only mp3), done. No popups, no fake download buttons,
-no sketchy redirects.
-
-<img src="assets/home.png" alt="yoinks home screen — paste a link and hit yoink" width="100%">
+> **Fork lineage:** Maintained fork of [pablostanley/yoinks](https://github.com/pablostanley/yoinks) (`0.6.0`, MIT). Published as **`@fskroes/yoinkster`** (`2.0.0`) to avoid colliding with upstream `yoinks` on npm. Installs the `yoinks` command.
 
 ## Install
 
+Requires Node 18+. `yt-dlp` and `ffmpeg` are detected on `PATH` or fetched/bundled automatically.
+
+### From GitHub Packages
+
+Configure the `@fskroes` scope in `~/.npmrc` (requires a GitHub token with `read:packages`):
+
 ```sh
-npm install -g yoinks
+@fskroes:registry=https://npm.pkg.github.com
+//npm.pkg.github.com/:_authToken=YOUR_GITHUB_TOKEN
 ```
 
-Or try it without installing anything:
+Then install globally:
 
 ```sh
-npx yoinks
+npm install -g @fskroes/yoinkster
 ```
 
-Requires Node 18+. Everything else (yt-dlp, ffmpeg) is fetched or bundled
-automatically.
+### From a GitHub Release tarball (no package registry token)
 
-## Headless and Agent CLI
-
-Every job is available without the TUI for scripts and AI agents. All read and write commands support `--json`, never prompt on stdin, return exit codes (`0` ok, `1` error, `2` usage/refused, `3` auth), and require `--yes` (or `--dry-run`) before writing files or state.
+Each tagged release attaches the packed `.tgz` asset on [GitHub Releases](https://github.com/fskroes/yoinks/releases):
 
 ```sh
-$ yoinks probe <url> --json
-$ yoinks download <url> --quality mp3 -o ~/Downloads --yes --json
-$ yoinks download <url> --quality 1080p --section 0:30-1:45 --yes --json
-$ yoinks transcript <url> --format md --lang en --stdout
-$ yoinks ask <url> "What is their setup?" --json
-$ yoinks ask <url> --mode summary --save notes.md --yes --json
-$ yoinks recent list --limit 10 --json
-$ yoinks recent search "setup" --json
-$ yoinks config set cookies chrome --yes --json
+npm install -g https://github.com/fskroes/yoinks/releases/download/v2.0.0/fskroes-yoinkster-2.0.0.tgz
+```
+
+### From source (one-command local install)
+
+Clone the repository and run the idempotent build + global link script:
+
+```sh
+git clone https://github.com/fskroes/yoinks.git
+cd yoinks
+npm run install:local
+```
+
+Verify the install:
+
+```sh
+$ yoinks --version
 $ yoinks doctor --json
+```
+
+## What this v2 fork adds over upstream 0.6.0
+
+- **Headless and agent CLI:** 8 subcommands (`probe`, `download`, `transcript`, `ask`, `recent`, `config`, `doctor`, `update`) with `--json`, `--dry-run`, `--yes` write guards, and structured exit codes (`0` ok, `1` runtime error, `2` usage or refused write, `3` auth or cookie error).
+- **Persistent config and env overrides:** `~/.config/yoinks/config.json` managed via `yoinks config`, plus `YOINKS_*` environment variables for isolated runs and scripting.
+- **Multi-format transcripts:** `txt`, `md`, `json`, and `srt` output with `--lang`, `--whisper-model`, and `--stdout`.
+- **Expanded Q&A:** `ask --mode` (`qa`, `summary`, `chapters`, `quotes`), `--save <path>`, Gemini CLI support alongside Claude Code and Codex, and clickable timestamp jump URLs.
+- **Media and TUI upgrades:** clip ranges (`--section`), playlist probing (`--playlist`), multi-browser `--cookies`, clipboard URL prefill on launch, `c` to copy answers/receipts/paths in the TUI, and a `scripts/verify` check suite.
+
+<img src="assets/home.png" alt="yoinks home screen" width="100%">
+
+## CLI Subcommands
+
+All 8 subcommands run without the TUI, never prompt on stdin, support `--json`, and require `--yes` (or `--dry-run` to preview) before writing files or state.
+
+| Subcommand | Purpose | Write guard |
+| --- | --- | --- |
+| `probe <url>` | Inspect metadata, formats, chapters, captions, and playlists | Read-only |
+| `download <url>` | Download video, audio (`mp3`), or clip sections (`--section`) | `--yes` or `--dry-run` |
+| `transcript <url>` | Extract timed, skippable-marked transcripts (`txt`, `md`, `json`, `srt`) | `--stdout`, `--yes`, or `--dry-run` |
+| `ask <url> [question]` | Ask a question or run `summary`, `chapters`, or `quotes` with checked receipts | `--yes` when `--save` is used |
+| `recent <action>` | Manage recent history (`list`, `show`, `search`, `add`, `delete`, `clear`) | `--yes` on `add`, `delete`, `clear` |
+| `config <action>` | Manage `config.json` defaults (`list`, `get`, `set`, `reset`) | `--yes` on `set`, `reset` |
+| `doctor` | Check `yt-dlp`, `ffmpeg`, `whisper.cpp`, and AI assistant binaries | Read-only |
+| `update` | Update the `yt-dlp` binary (`yt-dlp -U`) | `--yes` or `--dry-run` |
+
+### `probe`
+
+```sh
+$ yoinks probe https://youtu.be/dQw4w9WgXcQ --json
+$ yoinks probe https://youtu.be/dQw4w9WgXcQ --playlist --cookies auto --json
+```
+
+### `download`
+
+Presets for `--quality`: `best` (default), `mp3`, `1080p`, `720p`, `480p`.
+
+```sh
+$ yoinks download https://youtu.be/dQw4w9WgXcQ --quality mp3 -o ~/Downloads --yes --json
+$ yoinks download https://youtu.be/dQw4w9WgXcQ --quality 1080p --section 0:30-1:45 --yes --json
+$ yoinks download https://youtu.be/dQw4w9WgXcQ --quality best --dry-run --json
+```
+
+### `transcript`
+
+Supported `--format` values:
+
+- `txt`: plain timed blocks (`[m:ss] text`) with skippable region markers and cue phrases.
+- `md`: Markdown with title, URL, chapter links, skippable blockquotes, and clickable timestamp links.
+- `json`: structured object with `title`, `url`, `language`, `chapters`, `skippableRegions`, and timed `blocks` with `jumpUrl`.
+- `srt`: SubRip subtitle cues (`HH:MM:SS,000 --> HH:MM:SS,000`).
+
+```sh
+$ yoinks transcript https://youtu.be/dQw4w9WgXcQ --format txt --stdout
+$ yoinks transcript https://youtu.be/dQw4w9WgXcQ --format md --lang en --stdout
+$ yoinks transcript https://youtu.be/dQw4w9WgXcQ --format json --stdout
+$ yoinks transcript https://youtu.be/dQw4w9WgXcQ --format srt -o ~/Downloads --yes --json
+```
+
+### `ask`
+
+`ask` hands the timed transcript to an assistant on `PATH` (`claude`, `codex`, or `gemini`), verifies every cited timestamp against real transcript blocks, drops invented timestamps, and refuses to show an answer when no receipt survives.
+
+- `--mode qa` (default): answers `<question>` with a short gist and timestamped receipts.
+- `--mode summary`: summarizes key points (`<question>` optional).
+- `--mode chapters`: outlines topics in order (`<question>` optional).
+- `--mode quotes`: extracts verbatim quotes (`<question>` optional).
+- `--save <path>`: writes the answer and receipts as Markdown to `<path>` (requires `--yes`; preview with `--dry-run`).
+
+```sh
+$ yoinks ask https://youtu.be/dQw4w9WgXcQ "What is their setup?" --json
+$ yoinks ask https://youtu.be/dQw4w9WgXcQ --mode summary --save notes.md --yes --json
+$ yoinks ask https://youtu.be/dQw4w9WgXcQ --mode chapters --assistant auto --dry-run --json
+$ yoinks ask https://youtu.be/dQw4w9WgXcQ --mode quotes --dry-run --json
+```
+
+### `recent`
+
+Manages `~/.config/yoinks/history.json` (up to 50 rows).
+
+```sh
+$ yoinks recent add https://youtu.be/dQw4w9WgXcQ --title "Demo clip" --artifact mp4 --yes --json
+$ yoinks recent list --limit 10 --json
+$ yoinks recent search "Demo" --json
+$ yoinks recent show https://youtu.be/dQw4w9WgXcQ --json
+$ yoinks recent delete https://youtu.be/dQw4w9WgXcQ --yes --json
+$ yoinks recent clear --yes --json
+```
+
+### `config`
+
+Manages `~/.config/yoinks/config.json`.
+
+```sh
+$ yoinks config list --json
+$ yoinks config get outDir --json
+$ yoinks config set cookies chrome --yes --json
+$ yoinks config reset --yes --json
+```
+
+### `doctor` and `update`
+
+```sh
+$ yoinks doctor --json
+$ yoinks update --dry-run --json
 $ yoinks update --yes --json
 ```
 
-In the TUI, press `c` on an answer (or revealed receipt) to copy the Markdown answer or timestamp jump URL (`?t=...`), and press `c` on the done screen to copy the saved file path.
+## Configuration (`config.json`)
 
-## Usage
+Persistent defaults live in `~/.config/yoinks/config.json` (or `$YOINKS_CONFIG_DIR/config.json`).
 
-```sh
-$ yoinks https://youtu.be/dQw4w9WgXcQ    # straight to the format picker
-$ yoinks                                 # prompts for a url
-$ yoinks --theme light                   # force the light palette
-```
+| Key | Default | Valid values |
+| --- | --- | --- |
+| `outDir` | `~/Downloads` (or `$YOINKS_OUT_DIR`) | Non-empty directory path |
+| `lang` | `"en"` | Language code or comma list, for example `en`, `nl`, `nl,en`, `auto` |
+| `cookies` | `"auto"` | `auto`, `none`, `safari`, `chrome`, `firefox`, `brave`, `edge`, `chromium` |
+| `assistant` | `"auto"` | `auto`, `claude`, `codex`, `gemini` |
+| `whisperModel` | `"ggml-base.bin"` | Whisper GGML model filename or absolute path |
+| `transcriptFormat` | `"txt"` | `txt`, `md`, `json`, `srt` |
+| `theme` | `"auto"` | `auto`, `light`, `dark` |
+| `timeoutMs` | `120000` | Integer from `5000` to `600000` |
 
-yoinks takes over the terminal (full-screen, centered — and restores your
-scrollback on exit). Pick a format with ↑/↓ (or j/k, or number keys) and
-hit enter. `esc` goes back, `^c` quits. Or just use the mouse — the yoink
-button, the format list and the footer hints are all clickable, and
-clicking the logo takes you back home. Files are saved to `~/Downloads`,
-and the file path is printed to your terminal when you're done.
+## Environment Variables (`YOINKS_*`)
 
-Under the paste box, `recent` shows the last six sources you did something
-with — the source's own title, which file came out (or `asked`, where you
-got an answer and no file), and how long ago. `↑`/`↓` picks one and `↵`
-yoinks it again; `esc` gives the paste box back.
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `YOINKS_CONFIG_DIR` | `~/.config/yoinks` | Directory for `config.json`, `history.json`, and `asks.jsonl` |
+| `YOINKS_DATA_DIR` | `~/.yoinks` | Directory for managed `yt-dlp` (`bin/`) and Whisper models (`models/`) |
+| `YOINKS_OUT_DIR` | `~/Downloads` | Default output folder when `outDir` is not set in `config.json` |
+| `YOINKS_WHISPER_MODEL` | unset | Path to a custom Whisper GGML model file |
+| `YOINKS_ASSISTANT` | `"auto"` | Library fallback (`auto`, `claude`, `codex`, `gemini`) for `findAssistant()` without a preference; CLI and TUI use `--assistant` or `config.json` `assistant` |
 
-Two files, both local, both yours to delete:
-
-- `~/.config/yoinks/history.json` — the last fifty rows, which is what the
-  panel draws. No question and nothing a source said.
-- `~/.config/yoinks/asks.jsonl` — one line per question you ask, with how
-  many places in the source backed the answer and how many timestamps the
-  gate dropped. yoinks never reads it back and never shows it; it is there so
-  you can count your own questions later (`jq` is enough). It holds no
-  transcript, no answer and no quote.
-
-The default `auto` theme uses your terminal's own foreground and background,
-so it follows light and dark terminal themes without guessing. Press `^t` or
-click the theme control in the footer to cycle through `auto`, `light`, and
-`dark` for the current session. Use `--theme auto`, `--theme light`, or
-`--theme dark` to choose the starting theme for one launch.
-
-<img src="assets/download-options.png" alt="yoinks format picker — resolutions with estimated file sizes, plus audio-only mp3" width="100%">
-
-## Ask about a source
-
-On the pick screen, just start typing to ask a question instead of saving the file.
+## Interactive TUI
 
 ```sh
-$ yoinks https://x.com/user/status/1234567890
-> what did they say the pricing was?
+$ yoinks https://youtu.be/dQw4w9WgXcQ
+$ yoinks
+$ yoinks --theme light
+$ yoinks --help
 ```
 
-You get a short answer in plain prose, and under it a line saying how many places in the
-source back it. Hit enter to unfold them: timestamped lines in the source's own words, each
-one a place you can go and check. Pick one to ask for more about that moment.
+- Launches full-screen and restores terminal scrollback on exit.
+- Bare `yoinks` checks the clipboard and pre-suggests a copied URL when present.
+- Pick a format with arrow keys or mouse clicks.
+- Start typing on the pick screen to ask a question instead of saving a file.
+- Press `enter` on an answer to unfold timestamped receipts, move with arrow keys or `1`-`9`, and press `enter` to ask for more about that moment.
+- Press `c` on an answer to copy Markdown, on an unfolded receipt to copy its timestamp jump URL (`?t=...`), or on the done screen to copy the saved file path.
+- Press `^t` (or click the theme control) to cycle `auto`, `light`, and `dark`.
 
-The part that matters is what you never see. Assistants invent citations, and a timestamp is
-the easiest thing to invent because it looks like evidence. So yoinks checks every timestamp
-against the transcript it actually has, drops the ones that don't resolve, and if nothing
-survives it tells you the source doesn't answer that rather than showing you a confident
-paragraph with nothing behind it.
+<img src="assets/download-options.png" alt="yoinks format picker" width="100%">
 
-If you can paste your link into a chatbot, do that — it's faster and it can see the picture
-as well as hear the words. yoinks is for the other links: the private one, the unlisted one,
-the one on a site no chatbot accepts, the one you'd rather not upload. It reads what is said,
-not what is shown, and nothing but the question and the transcript leaves your machine.
+Local state files in `~/.config/yoinks` (all local and safe to delete):
+
+- `config.json`: persistent CLI and TUI defaults.
+- `history.json`: last 50 sources (`id`, `url`, `title`, `artifact` or `asked`, `at`, optional `filepath`). Holds no transcript or answer text.
+- `asks.jsonl`: append-only log of questions and receipt gate counts. Never read back by `yoinks`.
 
 ## How it works
 
-- Powered by [yt-dlp](https://github.com/yt-dlp/yt-dlp). On first run,
-  yoinks downloads the standalone yt-dlp binary to `~/.yoinks/bin` —
-  no Python required. If you already have yt-dlp installed, it uses yours.
-- ffmpeg (needed for merging high-res streams and mp3 extraction) is found
-  on your PATH, with `ffmpeg-static` as a bundled fallback.
-- The `transcript · txt` option saves a `.txt` to `~/Downloads`. Where the
-  platform publishes its own English captions it uses those, which is fast and
-  needs nothing installed: every line carries the time it was said, and sponsor
-  reads, subscribe interruptions and creator outros are marked with the phrase
-  that gave each one away, so you can check it against the source.
-- Where a source has no captions, it falls back to downloading the audio and
-  transcribing it locally with
-  [whisper.cpp](https://github.com/ggerganov/whisper.cpp)
-  (`brew install whisper-cpp`) — the audio itself is discarded. On first use
-  the ggml-base model (~142MB) is downloaded to `~/.yoinks/models`, unless one
-  already exists in `~/.cache/whisper` or `$YOINKS_WHISPER_MODEL` points at
-  another model. Whisper writes VTT cues, so captionless sources produce the
-  same timed blocks and skippable markers as captioned ones.
-- Asking a question hands the transcript, with your question, to an assistant
-  already on your PATH (Claude Code, Codex, or Gemini CLI). yoinks never calls a model
-  itself and holds no API key, so there's nothing to sign up for and no usage
-  to pay for twice. Answers are shown and thrown away — yoinks saves nothing.
-  Follow-up questions continue a conversation your assistant remembers, the
-  same way any chat with it does.
-- The UI is [Ink](https://github.com/vadimdemedes/ink) — React for the
-  terminal.
+- Media extraction uses [yt-dlp](https://github.com/yt-dlp/yt-dlp). If `yt-dlp` is not on `PATH`, `yoinks` downloads the standalone binary to `~/.yoinks/bin`.
+- Audio/video merging uses `ffmpeg` on `PATH`, with `ffmpeg-static` as a bundled fallback.
+- Captions are fetched from the platform when available. Sources without captions fall back to local transcription via [whisper.cpp](https://github.com/ggerganov/whisper.cpp) (`brew install whisper-cpp`), downloading `ggml-base.bin` (~142 MB) to `~/.yoinks/models` unless present in `~/.cache/whisper` or set by `YOINKS_WHISPER_MODEL`.
+- Q&A delegates to an installed CLI assistant (`claude`, `codex`, or `gemini`) with no bundled API keys.
+- The TUI is built with [Ink](https://github.com/vadimdemedes/ink).
 
 ## Development
 
+All build, test, and verification scripts use `npm` directly so local builds never hang on interactive Corepack prompts:
+
 ```sh
-npm install
-npm run build        # bundle to dist/ with tsup
-npm run dev          # rebuild on change
-node dist/cli.js <url>
 npm run typecheck
+npm run build
+npm test
+npm run verify
+npm run install:local
 ```
 
-To try it as a global command without publishing: `npm link`, then run
-`yoinks` anywhere.
+Releasing a tagged version (`v2.0.0`): bump `package.json`, push tag `v2.0.0`, and `.github/workflows/release.yml` verifies tag-to-version parity, runs `scripts/verify`, publishes `@fskroes/yoinkster` to GitHub Packages, and attaches the packed `.tgz` to a GitHub Release.
 
 ## Roadmap
 
-- [ ] `--best` / `--mp3` flags to skip the picker (scriptable mode)
-- [ ] `-o <dir>` to choose the output folder
-- [ ] Playlist / thread-with-multiple-videos support
-- [ ] Clipboard detection: launch bare and auto-suggest the url you copied
-- [ ] Self-update for the bundled yt-dlp binary (`yt-dlp -U`)
-- [x] Publish to npm (`npm i -g yoinks` / `npx yoinks`)
-- [ ] `curl yoinks.sh | sh` installer
+- [ ] Batch download for full playlists and multi-video threads
+- [ ] Standalone Homebrew tap or shell installer
 
-## A note on fair use
+## Fair use
 
-yoinks is a personal-archiving tool. Downloading content may violate a
-platform's terms of service — only download what you have the right to
-keep, and be excellent to creators.
+`yoinks` is a personal archiving tool. Downloading content may violate platform terms of service. Only archive media you have the right to keep.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE) - original work Copyright (c) 2026 Pablo Stanley ([pablostanley/yoinks](https://github.com/pablostanley/yoinks)).

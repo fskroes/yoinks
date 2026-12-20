@@ -3,6 +3,8 @@ import test from 'node:test'
 import {
   choiceForPreset,
   cleanYtDlpError,
+  commandOutput,
+  commandWorks,
   cookieArgs,
   detectPlatform,
   extractAvailableLanguages,
@@ -10,6 +12,7 @@ import {
   extractPlaylistEntries,
   resolveCaptionLangs,
   timestampUrl,
+  type SpawnFn,
 } from './index.js'
 
 test('detectPlatform recognizes expanded platforms', () => {
@@ -73,4 +76,20 @@ test('resolveCaptionLangs expands auto and en defaults', () => {
 test('cleanYtDlpError extracts the final ERROR line without extractor prefix', () => {
   const stderr = 'WARNING: something\nERROR: [youtube] dQw4: Sign in to confirm you are not a bot'
   assert.equal(cleanYtDlpError(stderr), 'dQw4: Sign in to confirm you are not a bot')
+})
+
+test('commandWorks and commandOutput resolve safely on synchronous EPERM and EACCES spawn errors', async () => {
+  const throwingSpawn = (code: 'EPERM' | 'EACCES'): SpawnFn =>
+    (() => {
+      const error = new Error(`spawn ${code}`) as NodeJS.ErrnoException
+      error.code = code
+      throw error
+    }) as unknown as SpawnFn
+
+  assert.equal(await commandWorks('yt-dlp', ['--version'], throwingSpawn('EPERM')), false)
+  assert.equal(await commandWorks('yt-dlp', ['--version'], throwingSpawn('EACCES')), false)
+  assert.equal(await commandOutput('yt-dlp', ['--version'], 1000, throwingSpawn('EPERM')), undefined)
+  assert.equal(await commandOutput('yt-dlp', ['--version'], 1000, throwingSpawn('EACCES')), undefined)
+  assert.equal(await commandWorks('\0restricted', ['--version']), false)
+  assert.equal(await commandOutput('\0restricted', ['--version'], 1000), undefined)
 })
