@@ -4,16 +4,18 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-echo "1/4 typecheck"
+export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+
+echo "1/6 typecheck"
 npm run typecheck
 
-echo "2/4 build"
+echo "2/6 build"
 npm run build
 
-echo "3/4 tests"
+echo "3/6 tests"
 npm test
 
-echo "4/4 agent-cli check"
+echo "4/6 agent-cli check"
 CHECK_CLI="${HOME}/.claude/skills/agent-cli/scripts/check_cli.py"
 if [ -f "$CHECK_CLI" ]; then
   python3 "$CHECK_CLI" agent-cli.json
@@ -22,4 +24,10 @@ else
   node dist/cli.js doctor --json >/dev/null
 fi
 
-echo "VERIFY PASS: typecheck, build, tests, and CLI checks green"
+echo "5/6 readme examples check"
+node scripts/verify-readme.mjs
+
+echo "6/6 clean-room npm pack install check"
+node scripts/verify-pack.mjs
+
+echo "VERIFY PASS: typecheck, build, tests, CLI, README examples, and clean-room pack install green"

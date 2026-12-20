@@ -1,8 +1,8 @@
 {
-  "name": "yoinks",
-  "version": "0.6.0",
+  "name": "@fskroes/yoinkster",
+  "version": "2.0.0",
   "packageManager": "pnpm@11.11.0",
-  "description": "yoink any video from YouTube, X, Instagram, Threads & 1800+ sites — right from your terminal. paste. yoink. done.",
+  "description": "Fork of yoinks with a headless agent CLI, timed transcripts (txt/md/json/srt), and receipt-gated Q&A.",
   "type": "module",
   "bin": {
     "yoinks": "dist/cli.js"
@@ -29,9 +29,19 @@
     "start": "node dist/cli.js",
     "prototype:recent-panel": "tsx prototypes/recent-panel/run.tsx",
     "verify": "bash scripts/verify",
-    "prepublishOnly": "pnpm test && pnpm run typecheck && pnpm run build"
+    "install:local": "bash scripts/install-local.sh",
+    "prepublishOnly": "npm run typecheck && npm run build && npm test"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
   },
   "author": "Pablo Stanley",
+  "contributors": [
+    {
+      "name": "Fernando Silva Kroes",
+      "url": "https://github.com/fskroes"
+    }
+  ],
   "keywords": [
     "video",
     "downloader",
